@@ -1,0 +1,19 @@
+# PyCharm
+.idea/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# MacOS
+.DS_Store
+
+# Windows
+Thumbs.db
+Desktop.ini
