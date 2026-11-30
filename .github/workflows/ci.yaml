@@ -54,7 +54,7 @@ jobs:
           curl \
             --fail \
             --retry 5 \
-            --retry-connrefused \
+            --retry-all-errors \
             --retry-delay 2 \
             http://localhost:8080/
 
