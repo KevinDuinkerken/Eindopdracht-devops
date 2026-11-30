@@ -61,3 +61,36 @@ jobs:
       - name: Remove frontend test container
         if: always()
         run: podman rm --force --ignore frontend-test
+
+      - name: Export frontend image
+        run: |
+          podman save \
+            --format docker-archive \
+            --output frontend-image.tar \
+            eindopdracht-frontend:local
+
+      - name: Scan frontend image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: 'image'
+          input: 'frontend-image.tar'
+          format: 'table'
+          scanners: 'vuln'
+          severity: 'HIGH,CRITICAL'
+          exit-code: '0'
+          ignore-unfixed: false
+
+      - name: Check critical vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: 'image'
+          input: 'frontend-image.tar'
+          format: 'table'
+          scanners: 'vuln'
+          severity: 'CRITICAL'
+          exit-code: '1'
+          ignore-unfixed: false
+
+      - name: Remove frontend image archive
+        if: always()
+        run: rm -f frontend-image.tar
