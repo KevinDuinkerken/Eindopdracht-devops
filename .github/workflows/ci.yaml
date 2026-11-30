@@ -22,6 +22,7 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 jobs:
   frontend:
@@ -96,3 +97,30 @@ jobs:
       - name: Remove frontend image archive
         if: always()
         run: rm -f frontend-image.tar
+
+      - name: Login to GHCR
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | podman login \
+            --username "${{ github.actor }}" \
+            --password-stdin \
+            ghcr.io
+
+      - name: Tag frontend image
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        run: |
+          podman tag \
+            eindopdracht-frontend:local \
+            ghcr.io/kevinduinkerken/eindopdracht-devops/frontend:${{ github.sha }}
+
+      - name: Push frontend image to GHCR
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        run: |
+          podman push \
+            ghcr.io/kevinduinkerken/eindopdracht-devops/frontend:${{ github.sha }}
+          
+      - name: Logout from GHCR
+        if: always() && github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        run: podman logout --ignore ghcr.io
