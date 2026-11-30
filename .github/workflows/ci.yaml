@@ -1,0 +1,63 @@
+name: Continuous Integration
+
+on:
+  push:
+    branches:
+      - dev
+      - main
+      - 'feature/**'
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/ci.yaml'
+
+  pull_request:
+    branches:
+      - dev
+      - main
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/ci.yaml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend CI
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Check Podman version
+        run: podman --version
+
+      - name: Build frontend image
+        run: podman build -t eindopdracht-frontend:local ./frontend
+
+      - name: Test Nginx configuration
+        run: podman run --rm eindopdracht-frontend:local nginx -t
+
+      - name: Start frontend container
+        run: |
+          podman run \
+            --detach \
+            --name frontend-test \
+            --publish 127.0.0.1:8080:8080 \
+            eindopdracht-frontend:local
+
+      - name: Test frontend HTTP response
+        run: |
+          curl \
+            --fail \
+            --retry 5 \
+            --retry-connrefused \
+            --retry-delay 2 \
+            http://localhost:8080/
+
+      - name: Remove frontend test container
+        if: always()
+        run: podman rm --force --ignore frontend-test
