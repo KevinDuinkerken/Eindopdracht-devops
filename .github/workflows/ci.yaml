@@ -6,6 +6,7 @@ on:
       - dev
       - main
       - 'feature/**'
+      - 'fix/**'
     paths:
       - 'frontend/**'
       - '.github/workflows/ci.yaml'
@@ -99,6 +100,7 @@ jobs:
         run: rm -f frontend-image.tar
 
       - name: Login to GHCR
+        id: ghcr-login
         if: github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -122,5 +124,5 @@ jobs:
             ghcr.io/kevinduinkerken/eindopdracht-devops/frontend:${{ github.sha }}
           
       - name: Logout from GHCR
-        if: always() && github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
-        run: podman logout --ignore ghcr.io
+        if: always() && steps.ghcr-login.outcome == 'success'
+        run: podman logout ghcr.io
