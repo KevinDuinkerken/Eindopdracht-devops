@@ -23,12 +23,19 @@ on:
 
 permissions:
   contents: read
-  packages: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   frontend:
     name: Frontend CI
     runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
 
     steps:
       - name: Checkout repository
@@ -126,3 +133,68 @@ jobs:
       - name: Logout from GHCR
         if: always() && steps.ghcr-login.outcome == 'success'
         run: podman logout ghcr.io
+
+  update-gitops:
+    name: Update local GitOps configuration
+    needs: frontend
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - name: Install Kustomize
+        run: |
+          curl --fail --silent --show-error --location \
+            https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.8.3/kustomize_v5.8.3_linux_amd64.tar.gz \
+            --output kustomize.tar.gz
+          
+          tar -xzf kustomize.tar.gz
+          sudo install -m 755 kustomize /usr/local/bin/kustomize
+          kustomize version
+
+      - name: Update frontend image tag
+        working-directory: kubernetes/overlays/local
+        run: |
+          kustomize edit set image \
+            ghcr.io/kevinduinkerken/eindopdracht-devops/frontend:${{ github.sha }}
+
+      - name: Validate Kustomize configuration
+        run: kustomize build kubernetes/overlays/local
+
+      - name: Configure Git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          
+      - name: Check frontend source revision
+        id: revision-check
+        run: |
+          git fetch origin dev
+          
+          if git diff --quiet "${{ github.sha }}" origin/dev -- frontend/ .github/workflows/ci.yaml; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "Frontend source has changed. Skipping deployment."
+          fi
+
+      - name: Commit and push GitOps configuration
+        if: steps.revision-check.outputs.current == 'true'
+        run: |
+          git add kubernetes/overlays/local/kustomization.yaml
+          
+          if git diff --cached --quiet; then
+            echo "No GitOps changes to commit."
+            exit 0
+          fi
+          
+          git commit -m "Update frontend image to ${{ github.sha }}"
+          git push origin HEAD:dev
