@@ -4,9 +4,9 @@ kind: Kustomization
 namespace: eindopdracht
 
 resources:
-  - ../../base
-  - ingress.yaml
+- ../../base
+- ingress.yaml
 
 images:
-  - name: ghcr.io/kevinduinkerken/eindopdracht-devops/frontend
-    newTag: e15cf9788a65bafecfec57f7f92bd1572273e11b
+- name: ghcr.io/kevinduinkerken/eindopdracht-devops/frontend
+  newTag: f67449fa16e0c063bf43b097aab671b778ac4b18
