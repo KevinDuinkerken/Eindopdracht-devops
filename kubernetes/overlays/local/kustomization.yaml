@@ -5,6 +5,7 @@ namespace: eindopdracht
 
 resources:
   - ../../base
+  - ingress.yaml
 
 images:
   - name: ghcr.io/kevinduinkerken/eindopdracht-devops/frontend
