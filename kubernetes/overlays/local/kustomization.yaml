@@ -9,4 +9,4 @@ resources:
 
 images:
 - name: ghcr.io/kevinduinkerken/eindopdracht-devops/frontend
-  newTag: f67449fa16e0c063bf43b097aab671b778ac4b18
+  newTag: bae2abd0865cb019de57f3e1bfbc87750018065c
