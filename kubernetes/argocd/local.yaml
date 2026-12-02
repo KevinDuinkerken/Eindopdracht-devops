@@ -8,7 +8,7 @@ spec:
 
   source:
     repoURL: https://github.com/KevinDuinkerken/Eindopdracht-devops.git
-    targetRevision: dev
+    targetRevision: deploy/dev
     path: kubernetes/overlays/local
 
   destination:
