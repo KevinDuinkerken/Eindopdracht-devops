@@ -51,4 +51,3 @@ jobs:
     uses: ./.github/workflows/release.yaml
     with:
       frontend-image: ${{ needs.frontend.outputs.image }}
-
