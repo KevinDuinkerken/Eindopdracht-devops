@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: eindopdracht
+
+resources:
+- ../../base
+- ingress.yaml
+
+images:
+- name: ghcr.io/kevinduinkerken/eindopdracht-devops/frontend
+  newTag: aa9bf0f88d3831cb1651cd3307455570f20547bf

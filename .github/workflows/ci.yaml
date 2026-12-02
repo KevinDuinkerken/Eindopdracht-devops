@@ -1,0 +1,200 @@
+name: Continuous Integration
+
+on:
+  push:
+    branches:
+      - dev
+      - main
+      - 'feature/**'
+      - 'fix/**'
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/ci.yaml'
+
+  pull_request:
+    branches:
+      - dev
+      - main
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/ci.yaml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend CI
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Check Podman version
+        run: podman --version
+
+      - name: Build frontend image
+        run: podman build -t eindopdracht-frontend:local ./frontend
+
+      - name: Test Nginx configuration
+        run: podman run --rm eindopdracht-frontend:local nginx -t
+
+      - name: Start frontend container
+        run: |
+          podman run \
+            --detach \
+            --name frontend-test \
+            --publish 127.0.0.1:8080:8080 \
+            eindopdracht-frontend:local
+
+      - name: Test frontend HTTP response
+        run: |
+          curl \
+            --fail \
+            --retry 5 \
+            --retry-all-errors \
+            --retry-delay 2 \
+            http://localhost:8080/
+
+      - name: Remove frontend test container
+        if: always()
+        run: podman rm --force --ignore frontend-test
+
+      - name: Export frontend image
+        run: |
+          podman save \
+            --format docker-archive \
+            --output frontend-image.tar \
+            eindopdracht-frontend:local
+
+      - name: Scan frontend image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: 'v0.76.2'
+          scan-type: 'image'
+          input: 'frontend-image.tar'
+          format: 'table'
+          scanners: 'vuln'
+          severity: 'HIGH,CRITICAL'
+          exit-code: '0'
+          ignore-unfixed: false
+
+      - name: Check critical vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: 'v0.76.2'
+          scan-type: 'image'
+          input: 'frontend-image.tar'
+          format: 'table'
+          scanners: 'vuln'
+          severity: 'CRITICAL'
+          exit-code: '1'
+          ignore-unfixed: false
+
+      - name: Remove frontend image archive
+        if: always()
+        run: rm -f frontend-image.tar
+
+      - name: Login to GHCR
+        id: ghcr-login
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | podman login \
+            --username "${{ github.actor }}" \
+            --password-stdin \
+            ghcr.io
+
+      - name: Tag frontend image
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        run: |
+          podman tag \
+            eindopdracht-frontend:local \
+            ghcr.io/kevinduinkerken/eindopdracht-devops/frontend:${{ github.sha }}
+
+      - name: Push frontend image to GHCR
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        run: |
+          podman push \
+            ghcr.io/kevinduinkerken/eindopdracht-devops/frontend:${{ github.sha }}
+          
+      - name: Logout from GHCR
+        if: always() && steps.ghcr-login.outcome == 'success'
+        run: podman logout ghcr.io
+
+  update-gitops:
+    name: Update local GitOps configuration
+    needs: frontend
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - name: Install Kustomize
+        run: |
+          curl --fail --silent --show-error --location \
+            https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.8.3/kustomize_v5.8.3_linux_amd64.tar.gz \
+            --output kustomize.tar.gz
+          
+          tar -xzf kustomize.tar.gz
+          sudo install -m 755 kustomize /usr/local/bin/kustomize
+          kustomize version
+
+      - name: Update frontend image tag
+        working-directory: kubernetes/overlays/local
+        run: |
+          kustomize edit set image \
+            ghcr.io/kevinduinkerken/eindopdracht-devops/frontend:${{ github.sha }}
+
+      - name: Validate Kustomize configuration
+        run: kustomize build kubernetes/overlays/local
+
+      - name: Configure Git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          
+      - name: Check frontend source revision
+        id: revision-check
+        run: |
+          git fetch origin dev
+          
+          if git diff --quiet "${{ github.sha }}" origin/dev -- frontend/ .github/workflows/ci.yaml; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "Frontend source has changed. Skipping deployment."
+          fi
+
+      - name: Commit and push GitOps configuration
+        if: steps.revision-check.outputs.current == 'true'
+        run: |
+          git add kubernetes/overlays/local/kustomization.yaml
+          
+          if git diff --cached --quiet; then
+            echo "No GitOps changes to commit."
+            exit 0
+          fi
+          
+          git commit -m "Update frontend image to ${{ github.sha }}"
+          git push origin HEAD:dev

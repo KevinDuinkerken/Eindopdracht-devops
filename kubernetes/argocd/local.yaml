@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: eindopdracht-local
+  namespace: argocd
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/KevinDuinkerken/Eindopdracht-devops.git
+    targetRevision: dev
+    path: kubernetes/overlays/local
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: eindopdracht
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
