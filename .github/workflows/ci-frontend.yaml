@@ -1,0 +1,124 @@
+name: Frontend CI
+
+on:
+  workflow_call:
+    outputs:
+      image:
+        description: Published frontend image
+        value: ${{ jobs.frontend.outputs.image }}
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend CI
+    runs-on: ubuntu-latest
+
+    outputs:
+      image: ${{ steps.push-image.outputs.image }}
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Check Podman version
+        run: podman --version
+
+      - name: Build frontend image
+        run: podman build -t eindopdracht-frontend:local ./frontend
+
+      - name: Test Nginx configuration
+        run: podman run --rm eindopdracht-frontend:local nginx -t
+
+      - name: Start frontend container
+        run: |
+          podman run \
+            --detach \
+            --name frontend-test \
+            --publish 127.0.0.1:8080:8080 \
+            eindopdracht-frontend:local
+
+      - name: Test frontend HTTP response
+        run: |
+          curl \
+            --fail \
+            --retry 5 \
+            --retry-all-errors \
+            --retry-delay 2 \
+            http://localhost:8080/
+
+      - name: Remove frontend test container
+        if: always()
+        run: podman rm --force --ignore frontend-test
+
+      - name: Export frontend image
+        run: |
+          podman save \
+            --format docker-archive \
+            --output frontend-image.tar \
+            eindopdracht-frontend:local
+
+      - name: Scan frontend image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: 'v0.76.2'
+          scan-type: 'image'
+          input: 'frontend-image.tar'
+          format: 'table'
+          scanners: 'vuln'
+          severity: 'HIGH,CRITICAL'
+          exit-code: '0'
+          ignore-unfixed: false
+
+      - name: Check critical vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: 'v0.76.2'
+          scan-type: 'image'
+          input: 'frontend-image.tar'
+          format: 'table'
+          scanners: 'vuln'
+          severity: 'CRITICAL'
+          exit-code: '1'
+          ignore-unfixed: false
+
+      - name: Remove frontend image archive
+        if: always()
+        run: rm -f frontend-image.tar
+
+      - name: Login to GHCR
+        id: ghcr-login
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | podman login \
+            --username "${{ github.actor }}" \
+            --password-stdin \
+            ghcr.io
+
+      - name: Tag frontend image
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        run: |
+          podman tag \
+            eindopdracht-frontend:local \
+            ghcr.io/kevinduinkerken/eindopdracht-devops/frontend:${{ github.sha }}
+
+      - name: Push frontend image to GHCR
+        id: push-image
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        run: |
+          podman push \
+            --digestfile frontend-digest.txt \
+            ghcr.io/kevinduinkerken/eindopdracht-devops/frontend:${{ github.sha }}
+          
+          echo "image=ghcr.io/kevinduinkerken/eindopdracht-devops/frontend@$(cat frontend-digest.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Logout from GHCR
+        if: always() && steps.ghcr-login.outcome == 'success'
+        run: podman logout ghcr.io

@@ -1,0 +1,58 @@
+name: Lint
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  yamllint:
+    name: YAML Validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install yamllint
+        run: pipx install yamllint==1.38.0
+
+      - name: Check yamllint version
+        run: yamllint --version
+
+      - name: Validate YAML files
+        run: yamllint --strict .
+
+  actionlint:
+    name: GitHub Actions Validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Actionlint
+        env:
+          ACTIONLINT_VERSION: "1.7.12"
+          ACTIONLINT_SHA256: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+        run: |
+          BASE_URL="https://github.com/rhysd/actionlint/releases/download"
+          ARCHIVE="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+
+          curl --fail --silent --show-error --location \
+            "${BASE_URL}/v${ACTIONLINT_VERSION}/${ARCHIVE}" \
+            --output actionlint.tar.gz
+
+          echo "${ACTIONLINT_SHA256}  actionlint.tar.gz" \
+            | sha256sum --check
+
+          tar -xzf actionlint.tar.gz
+          sudo install -m 755 actionlint /usr/local/bin/actionlint
+          rm -f actionlint.tar.gz actionlint
+
+      - name: Check Actionlint version
+        run: actionlint -version
+
+      - name: Validate GitHub Actions workflows
+        run: actionlint
