@@ -1,0 +1,97 @@
+name: Kubernetes Validation
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Kubernetes configuration (${{ matrix.environment }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - environment: local
+            kubernetes-version: "1.37.2"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Kustomize
+        env:
+          KUSTOMIZE_VERSION: "5.8.3"
+        run: |
+          BASE_URL="https://github.com/kubernetes-sigs/kustomize/releases/download"
+          ARCHIVE="kustomize_v${KUSTOMIZE_VERSION}_linux_amd64.tar.gz"
+
+          curl --fail --silent --show-error --location \
+            "${BASE_URL}/kustomize%2Fv${KUSTOMIZE_VERSION}/${ARCHIVE}" \
+            --output kustomize.tar.gz
+
+          tar -xzf kustomize.tar.gz
+          sudo install -m 755 kustomize /usr/local/bin/kustomize
+          rm -f kustomize.tar.gz kustomize
+
+      - name: Check Kustomize version
+        run: kustomize version
+
+      - name: Build Kubernetes manifests
+        env:
+          ENVIRONMENT: ${{ matrix.environment }}
+        run: |
+          kustomize build "kubernetes/overlays/${ENVIRONMENT}" \
+            > rendered.yaml
+
+      - name: Install Kubeconform
+        env:
+          KUBECONFORM_VERSION: "0.8.0"
+        run: |
+          BASE_URL="https://github.com/yannh/kubeconform/releases/download"
+          ARCHIVE="kubeconform-linux-amd64.tar.gz"
+
+          curl --fail --silent --show-error --location \
+            "${BASE_URL}/v${KUBECONFORM_VERSION}/${ARCHIVE}" \
+            --output kubeconform.tar.gz
+
+          tar -xzf kubeconform.tar.gz
+          sudo install -m 755 kubeconform /usr/local/bin/kubeconform
+          rm -f kubeconform.tar.gz kubeconform
+
+      - name: Check Kubeconform version
+        run: kubeconform -v
+
+      - name: Validate Kubernetes manifests
+        env:
+          KUBERNETES_VERSION: ${{ matrix.kubernetes-version }}
+        run: |
+          kubeconform \
+            -kubernetes-version "${KUBERNETES_VERSION}" \
+            -strict \
+            -summary \
+            -verbose \
+            rendered.yaml
+
+      - name: Scan Kubernetes configuration
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: 'v0.76.2'
+          scan-type: 'config'
+          scan-ref: 'rendered.yaml'
+          format: 'table'
+          severity: 'HIGH,CRITICAL'
+          exit-code: '0'
+
+      - name: Check critical misconfigurations
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: 'v0.76.2'
+          scan-type: 'config'
+          scan-ref: 'rendered.yaml'
+          format: 'table'
+          severity: 'CRITICAL'
+          exit-code: '1'
