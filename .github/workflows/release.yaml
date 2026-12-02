@@ -28,7 +28,7 @@ jobs:
           FRONTEND_IMAGE: ${{ inputs.frontend-image }}
         run: |
           echo "Frontend image: $FRONTEND_IMAGE"
-          
+
           if [[ ! "$FRONTEND_IMAGE" =~ @sha256:[a-f0-9]{64}$ ]]; then
             echo "Invalid frontend image reference."
             exit 1
@@ -88,7 +88,7 @@ jobs:
             > rendered.yaml
 
           grep -Fq -- "image: ${FRONTEND_IMAGE}" rendered.yaml
-          
+
       - name: Configure Git identity
         run: |
           git config user.name "github-actions[bot]"
@@ -104,7 +104,7 @@ jobs:
             echo "Source branch has changed. Deployment aborted."
             exit 1
           fi
-          
+
       - name: Publish deployment configuration
         env:
           ENVIRONMENT: ${{ steps.deployment-target.outputs.environment }}
