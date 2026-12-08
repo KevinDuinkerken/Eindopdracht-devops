@@ -1,34 +1,56 @@
-from fastapi import FastAPI, APIRouter
-from Games.models import Game
-from Games.datastore import games
+from fastapi import APIRouter, HTTPException, Response, status
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import select
 
-router = APIRouter(prefix= "/games")
+from app.database import SessionDep
+from app.Games.models import Game, GameCreate, GameRead, GameUpdate
 
-@router.get("")
-def get_games():
-    return games
+router = APIRouter(prefix="/games", tags=["games"])
 
-@router.get("/{game_id}")
-def get_game(game_id: int):
-    return games.get(game_id, {"error": "Game not found"})
 
-@router.post("/{game_id}")
-def create_game(game_id: int, game: Game):
-    games[game_id] = game
-    return {"message": "game added", "game": game}
+@router.get("", response_model=list[GameRead])
+def list_games(session: SessionDep):
+    return session.exec(select(Game).order_by(Game.id)).all()
 
-@router.put("/{game_id}")
-def update_game(game_id: int, game: Game):
-    if game_id not in games:
-        return {"error": "game not found"}
 
-    games[game_id] = game
-    return {"message": "game updated", "game": game}
+@router.get("/{game_id}", response_model=GameRead)
+def get_game(game_id: int, session: SessionDep):
+    game = session.get(Game, game_id)
+    if game is None:
+        raise HTTPException(status_code=404, detail="Game not found")
+    return game
 
-@router.delete("/{game_id}")
-def delete_game(game_id: int):
-    if game_id not in games:
-        return {"error": "game not found"}
 
-    del games[game_id]
-    return {"message": "game deleted"}
+@router.post("", response_model=GameRead, status_code=status.HTTP_201_CREATED)
+def create_game(payload: GameCreate, session: SessionDep):
+    game = Game.model_validate(payload)
+    session.add(game)
+    session.commit()
+    session.refresh(game)
+    return game
+
+
+@router.patch("/{game_id}", response_model=GameRead)
+def update_game(game_id: int, payload: GameUpdate, session: SessionDep):
+    game = session.get(Game, game_id)
+    if game is None:
+        raise HTTPException(status_code=404, detail="Game not found")
+
+    game.sqlmodel_update(payload.model_dump(exclude_unset=True))
+
+    session.add(game)
+    session.commit()
+    session.refresh(game)
+    return game
+
+
+@router.delete("/{game_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_game(game_id: int, session: SessionDep):
+    game = session.get(Game, game_id)
+    if game is None:
+        raise HTTPException(status_code=404, detail="Game not found")
+
+    session.delete(game)
+    session.commit()
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
