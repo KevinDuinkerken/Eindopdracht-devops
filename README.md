@@ -8,7 +8,7 @@ Voer in PowerShell uit:
 podman run -d `
   --name gamelibrary-db `
   -e POSTGRES_USER=username `
-  -e POSTGRES_PASSWORD=wachtwoord `
+  -e POSTGRES_PASSWORD=password `
   -e POSTGRES_DB=gamelibrary `
   -p 5432:5432 `
   -v gamelibrary-data:/var/lib/postgresql `
@@ -18,7 +18,7 @@ podman run -d `
 Dit maakt een PostgreSQL-container met:
 - Database: `gamelibrary`
 - Gebruiker: `username`
-- Wachtwoord: `wachtwoord`
+- Wachtwoord: `password`
 - Poort: `5432`
 - Persistent volume: `gamelibrary-data`
 
@@ -77,13 +77,14 @@ Gebruik deze gegevens in DBeaver of in de backend:
 | Host | `localhost` |
 | Port | `5432` |
 | Database | `gamelibrary` |
-| Username | `gamelibrary` |
-| Password | `devpassword` |
+| Username | `username` |
+| Password | `password` |
 
 Voor de backend kan de connection string in `backend/.env` staan:
+Je kan het .env.example bestand kopiëren en hernoemen
 
 ```env
 DATABASE_URL=postgresql://gamelibrary:devpassword@localhost:5432/gamelibrary
 ```
-Je kan het .env.example bestand kopiëren en hernoemen
+
 
