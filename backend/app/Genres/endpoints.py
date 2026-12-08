@@ -1,6 +1,6 @@
 from fastapi import FastAPI, APIRouter
-from Genres.models import Genre
-from Genres.datastore import genres
+from app.Genres.models import Genre
+from app.Genres.datastore import genres
 
 router = APIRouter(prefix= "/genres")
 

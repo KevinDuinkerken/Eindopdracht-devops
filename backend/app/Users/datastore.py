@@ -1,4 +1,4 @@
-from Users.models import User
+from app.Users.models import User
 
 users = {
     1 : User(

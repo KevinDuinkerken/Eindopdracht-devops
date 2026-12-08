@@ -8,5 +8,5 @@ resources:
 - ingress.yaml
 
 images:
-- digest: sha256:9689fdeeed34e7695ff5c613e5da4c673c9256eeb4d38cac16eb0e7811c9e516
+- digest: sha256:114db28c841df8e57f24a4469ad3a93ba1bb9e74deb07d2078ccadbd6b418631
   name: ghcr.io/kevinduinkerken/eindopdracht-devops/frontend

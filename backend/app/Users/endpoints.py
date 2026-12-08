@@ -1,6 +1,6 @@
 from fastapi import FastAPI, APIRouter
-from Users.models import User
-from Users.datastore import users
+from app.Users.models import User
+from app.Users.datastore import users
 
 router = APIRouter(prefix= "/users")
 
