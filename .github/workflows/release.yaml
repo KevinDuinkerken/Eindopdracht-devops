@@ -1,0 +1,124 @@
+name: Release
+
+on:
+  workflow_call:
+    inputs:
+      frontend-image:
+        description: Validated frontend image reference
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Prepare deployment
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Verify frontend image reference
+        env:
+          FRONTEND_IMAGE: ${{ inputs.frontend-image }}
+        run: |
+          echo "Frontend image: $FRONTEND_IMAGE"
+
+          if [[ ! "$FRONTEND_IMAGE" =~ @sha256:[a-f0-9]{64}$ ]]; then
+            echo "Invalid frontend image reference."
+            exit 1
+          fi
+
+      - name: Determine deployment target
+        id: deployment-target
+        env:
+          SOURCE_BRANCH: ${{ github.ref_name }}
+        run: |
+          case "$SOURCE_BRANCH" in
+            dev)
+              echo "environment=local" >> "$GITHUB_OUTPUT"
+              echo "branch=deploy/dev" >> "$GITHUB_OUTPUT"
+              ;;
+            main)
+              echo "environment=production" >> "$GITHUB_OUTPUT"
+              echo "branch=deploy/prod" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "Unsupported deployment source branch."
+              exit 1
+              ;;
+          esac
+
+      - name: Install Kustomize
+        env:
+          KUSTOMIZE_VERSION: "5.8.3"
+        run: |
+          BASE_URL="https://github.com/kubernetes-sigs/kustomize/releases/download"
+          ARCHIVE="kustomize_v${KUSTOMIZE_VERSION}_linux_amd64.tar.gz"
+
+          curl --fail --silent --show-error --location \
+            "${BASE_URL}/kustomize%2Fv${KUSTOMIZE_VERSION}/${ARCHIVE}" \
+            --output kustomize.tar.gz
+
+          tar -xzf kustomize.tar.gz
+          sudo install -m 755 kustomize /usr/local/bin/kustomize
+          rm -f kustomize.tar.gz kustomize
+
+      - name: Check Kustomize version
+        run: kustomize version
+
+      - name: Update frontend image digest
+        working-directory: kubernetes/overlays/${{ steps.deployment-target.outputs.environment }}
+        env:
+          FRONTEND_IMAGE: ${{ inputs.frontend-image }}
+        run: |
+          kustomize edit set image "$FRONTEND_IMAGE"
+
+      - name: Validate final Kubernetes configuration
+        env:
+          ENVIRONMENT: ${{ steps.deployment-target.outputs.environment }}
+          FRONTEND_IMAGE: ${{ inputs.frontend-image }}
+        run: |
+          kustomize build "kubernetes/overlays/${ENVIRONMENT}" \
+            > rendered.yaml
+
+          grep -Fq -- "image: ${FRONTEND_IMAGE}" rendered.yaml
+
+      - name: Configure Git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Check source revision
+        env:
+          SOURCE_BRANCH: ${{ github.ref_name }}
+        run: |
+          git fetch origin "$SOURCE_BRANCH"
+
+          if [[ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]]; then
+            echo "Source branch has changed. Deployment aborted."
+            exit 1
+          fi
+
+      - name: Publish deployment configuration
+        env:
+          ENVIRONMENT: ${{ steps.deployment-target.outputs.environment }}
+          DEPLOY_BRANCH: ${{ steps.deployment-target.outputs.branch }}
+        run: |
+          git fetch origin "$DEPLOY_BRANCH"
+          DEPLOY_PARENT=$(git rev-parse FETCH_HEAD)
+
+          git add "kubernetes/overlays/${ENVIRONMENT}/kustomization.yaml"
+
+          TREE=$(git write-tree)
+
+          COMMIT=$(git commit-tree "$TREE" \
+            -p "$DEPLOY_PARENT" \
+            -m "Deploy frontend from ${GITHUB_SHA}")
+
+          git push origin "${COMMIT}:refs/heads/${DEPLOY_BRANCH}"

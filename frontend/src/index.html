@@ -1,222 +1,40 @@
 <!DOCTYPE html>
 <html lang="nl">
+<link rel="stylesheet" href="style.css">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#090e1b">
-    <title>Eindopdracht DevOps | 2027</title>
-
+    <title>Game Library</title>
     <link rel="stylesheet" href="style.css">
-    <script src="script.js" defer></script>
 </head>
 <body>
 
-    <div class="background-grid"></div>
-
-    <header class="navbar">
-        <a class="logo" href="#">
-            <span class="logo-icon">◈</span>
-            DEVOPS<span class="accent">/2027</span>
-        </a>
-
-        <div class="nav-actions">
-            <span id="clock">00:00:00</span>
-            <button id="theme-toggle" class="theme-button"
-                    aria-label="Thema wijzigen">☀</button>
-        </div>
-    </header>
-
     <main class="container">
 
-        <section class="hero">
-            <div class="environment">
-                <span class="status-dot"></span>
-                DEVELOPMENT ENVIRONMENT
-            </div>
+        <h1>—  GAME LIBRARY —</h1>
+        <h2>Startmenu</h2>
 
-            <h1>Eindopdracht <span>DevOps</span></h1>
+        <div class="controller">🎮</div>
 
-            <p class="subtitle">
-                Van code naar cloud.
-                Samen bouwen, testen en deployen.
-            </p>
+        <p>
+            Welkom bij deze Game Library applicatie.
+            In deze applicatie kan je games ontdekken,
+            opslaan en aanbevolen krijgen op basis van de
+            tijd die je beschikbaar hebt in je dagelijks leven.
+        </p>
 
-            <div class="team">
-                <div class="member">
-                    <div class="avatar blue">B</div>
-                    <div>
-                        <h3>Bram</h3>
-                        <span>DevOps Engineer</span>
-                    </div>
-                </div>
+        <p>Kies hieronder een optie:</p>
 
-                <div class="member">
-                    <div class="avatar purple">I</div>
-                    <div>
-                        <h3>Iris</h3>
-                        <span>DevOps Engineer</span>
-                    </div>
-                </div>
-
-                <div class="member">
-                    <div class="avatar cyan">K</div>
-                    <div>
-                        <h3>Kevin</h3>
-                        <span>DevOps Engineer</span>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <section class="dashboard">
-
-            <article class="card">
-                <div class="card-header">
-                    <h2>CI/CD Pipeline</h2>
-                    <span class="badge">SIMULATION</span>
-                </div>
-
-                <p class="description">
-                    Ervaar hoe een wijziging door een
-                    geautomatiseerde DevOps-pipeline gaat.
-                </p>
-
-                <div class="pipeline">
-                    <div class="stage" id="stage-code">
-                        <span class="stage-icon">⌘</span>
-                        <strong>Code</strong>
-                        <small>Pending</small>
-                    </div>
-
-                    <div class="stage" id="stage-build">
-                        <span class="stage-icon">◇</span>
-                        <strong>Build</strong>
-                        <small>Pending</small>
-                    </div>
-
-                    <div class="stage" id="stage-test">
-                        <span class="stage-icon">✓</span>
-                        <strong>Test</strong>
-                        <small>Pending</small>
-                    </div>
-
-                    <div class="stage" id="stage-deploy">
-                        <span class="stage-icon">↗</span>
-                        <strong>Deploy</strong>
-                        <small>Pending</small>
-                    </div>
-                </div>
-
-                <div class="progress-track">
-                    <div id="progress-bar"></div>
-                </div>
-
-                <div class="pipeline-actions">
-                    <button id="run-pipeline" class="primary-button">
-                        ▶ Run pipeline
-                    </button>
-                    <span id="pipeline-status" aria-live="polite">
-                        Ready
-                    </span>
-                </div>
-            </article>
-
-            <article class="card terminal-card">
-                <div class="terminal-header">
-                    <div class="terminal-dots">
-                        <span></span>
-                        <span></span>
-                        <span></span>
-                    </div>
-                    <span>pipeline.log</span>
-                    <button id="clear-terminal">Clear</button>
-                </div>
-
-                <pre id="terminal" role="log"></pre>
-            </article>
-
-        </section>
-
-        <section class="stack-section">
-            <h2>Our technology stack</h2>
-            <p>De geplande technologieën voor onze eindopdracht.</p>
-
-            <div class="tech-stack">
-                <div class="tech-card">
-                    <span>🐍</span>
-                    <h3>Python</h3>
-                    <small>Backend</small>
-                </div>
-
-                <div class="tech-card">
-                    <span>⚡</span>
-                    <h3>FastAPI</h3>
-                    <small>REST API</small>
-                </div>
-
-                <div class="tech-card">
-                    <span>🐘</span>
-                    <h3>PostgreSQL</h3>
-                    <small>Database</small>
-                </div>
-
-                <div class="tech-card">
-                    <span>📦</span>
-                    <h3>Podman</h3>
-                    <small>Containers</small>
-                </div>
-
-                <div class="tech-card">
-                    <span>☸</span>
-                    <h3>Kubernetes</h3>
-                    <small>Orchestration</small>
-                </div>
-
-                <div class="tech-card">
-                    <span>☁</span>
-                    <h3>Azure</h3>
-                    <small>Cloud</small>
-                </div>
-
-                <div class="tech-card">
-                    <span>◆</span>
-                    <h3>Terraform</h3>
-                    <small>Infrastructure as Code</small>
-                </div>
-
-                <div class="tech-card">
-                    <span>📊</span>
-                    <h3>Grafana</h3>
-                    <small>Monitoring</small>
-                </div>
-            </div>
-        </section>
-
-        <section class="github-section">
-            <h2>Built together. Deployed automatically.</h2>
-
-            <p>
-                Deze frontend wordt automatisch gepubliceerd
-                vanuit onze dev-branch met GitHub Actions.
-            </p>
-
-            <a class="github-button"
-               href="https://github.com/KevinDuinkerken/Eindopdracht-devops"
-               target="_blank"
-               rel="noopener noreferrer">
-                View GitHub repository ↗
-            </a>
-        </section>
+        <div class="buttons">
+            <a href="gamezoeker.html">
+                <button>GAMEZOEKER</button></a>
+            <a href="opgeslagengames.html">
+                <button>BEKIJK OPGESLAGEN GAMES</button></a>
+            <a href="accountmenu.html">
+                <button>ACCOUNTMENU</button></a>
+        </div>
 
     </main>
-
-    <footer>
-        <p>© 2027 · Bram, Iris &amp; Kevin</p>
-        <span>
-            <span class="status-dot"></span>
-            Powered by Kubernetes & GitOps
-        </span>
-    </footer>
 
 </body>
 </html>
