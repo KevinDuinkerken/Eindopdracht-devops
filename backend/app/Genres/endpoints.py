@@ -1,34 +1,63 @@
-from fastapi import FastAPI, APIRouter
-from app.Genres.models import Genre
-from app.Genres.datastore import genres
+from fastapi import APIRouter, HTTPException
+from sqlmodel import select
 
-router = APIRouter(prefix= "/genres")
+from app.Genres.models import Genre, GenreCreate, GenreUpdate
+from app.database import SessionDep
 
-@router.get("")
-def get_genres():
+
+router = APIRouter(prefix="/genres", tags=["Genres"])
+
+
+@router.get("", response_model=list[Genre])
+def get_genres(session: SessionDep):
+    genres = session.exec(select(Genre)).all()
     return genres
 
-@router.get("/{genre_id}")
-def get_genre(genre_id: int):
-    return genres.get(genre_id, {"error": "Genre not found"})
 
-@router.post("/{genre_id}")
-def create_genre(genre_id: int, genre: Genre):
-    genres[genre_id] = genre
-    return {"message": "genre added", "genre": genre}
+@router.get("/{genre_id}", response_model=Genre)
+def get_genre(genre_id: int, session: SessionDep):
+    genre = session.get(Genre, genre_id)
 
-@router.put("/{genre_id}")
-def update_genre(genre_id: int, genre: Genre):
-    if genre_id not in genres:
-        return {"error": "genre not found"}
+    if genre is None:
+        raise HTTPException(status_code=404, detail="Genre not found")
 
-    genres[genre_id] = genre
-    return {"message": "genre updated", "genre": genre}
+    return genre
+
+
+@router.post("", response_model=Genre, status_code=201)
+def create_genre(genre: GenreCreate, session: SessionDep):
+    db_genre = Genre.model_validate(genre)
+
+    session.add(db_genre)
+    session.commit()
+    session.refresh(db_genre)
+
+    return db_genre
+
+
+@router.put("/{genre_id}", response_model=Genre)
+def update_genre(genre_id: int, genre: GenreUpdate, session: SessionDep):
+    db_genre = session.get(Genre, genre_id)
+
+    if db_genre is None:
+        raise HTTPException(status_code=404, detail="Genre not found")
+
+    db_genre.name = genre.name
+
+    session.commit()
+    session.refresh(db_genre)
+
+    return db_genre
+
 
 @router.delete("/{genre_id}")
-def delete_genre(genre_id: int):
-    if genre_id not in genres:
-        return {"error": "genre not found"}
+def delete_genre(genre_id: int, session: SessionDep):
+    genre = session.get(Genre, genre_id)
 
-    del genres[genre_id]
-    return {"message": "genre deleted"}
+    if genre is None:
+        raise HTTPException(status_code=404, detail="Genre not found")
+
+    session.delete(genre)
+    session.commit()
+
+    return {"message": "Genre deleted"}
