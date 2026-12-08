@@ -1,6 +1,6 @@
-from Genres.models import Genre
+from app.Genres.models import Genre
 
-genre = {
+genres = {
     1 : Genre(
         name = "RPG"
     )
