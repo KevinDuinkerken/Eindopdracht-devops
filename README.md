@@ -88,3 +88,63 @@ DATABASE_URL=postgresql://gamelibrary:devpassword@localhost:5432/gamelibrary
 ```
 
 
+---
+
+
+---
+## UPDATE: Lokale ontwikkelomgeving
+
+De applicatie kan nu lokaal worden opgebouwd en gestart met Podman Compose.
+Hierbij worden de frontend, backend en database in afzonderlijke containers gestart.
+
+### Benodigdheden
+
+- Podman
+- Podman Compose
+
+### Applicatie lokaal opstarten
+
+1. Navigeer in de terminal naar de hoofdmap van de repository: `Eindopdracht-devops`.
+
+2. Start de Podman-machine indien deze nog niet draait (macOS/Windows):
+
+   ```bash
+   podman machine start
+   ```
+
+3. Bouw en start alle containers:
+
+   ```bash
+   podman compose up -d --build
+   ```
+
+4. Controleer of alle containers correct draaien:
+
+   ```bash
+   podman ps -a
+   ```
+
+De frontend, backend en database zouden nu lokaal beschikbaar moeten zijn.
+
+### Bereikbaarheid
+
+| Component | Adres |
+| --- | --- |
+| Frontend | http://localhost:8080 |
+| Backend | http://localhost:8000 |
+| Swagger UI | http://localhost:8000/docs |
+| Database (PostgreSQL) | localhost:5432 |
+
+De database kan via DBeaver worden benaderd met de eerder beschreven verbindingsgegevens.
+
+### Applicatie afsluiten
+
+Om alle containers te stoppen en te verwijderen, voer je het volgende commando uit:
+
+```bash
+podman compose down
+```
+
+
+
+
