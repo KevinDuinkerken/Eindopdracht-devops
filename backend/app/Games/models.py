@@ -1,5 +1,7 @@
 from pydantic import model_validator
-from sqlmodel import Field, SQLModel
+from sqlmodel import Field, SQLModel, Relationship
+
+from app.Genres.models import Genre, GameGenreRelation
 
 
 class GameBase(SQLModel):
@@ -14,6 +16,10 @@ class Game(GameBase, table=True):
     __tablename__ = "games"
 
     id: int | None = Field(default=None, primary_key=True)
+
+    genres: list[Genre] = Relationship(
+        link_model=GameGenreRelation
+    )
 
 
 class GameCreate(GameBase):
